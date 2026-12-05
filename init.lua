@@ -37,6 +37,7 @@ do
   vim.o.cursorline = true
   vim.o.scrolloff = 10
   vim.o.confirm = true
+  vim.o.winborder = 'rounded' -- rounded borders on hover docs, diagnostics and other floats
 
   vim.o.foldmethod = 'expr'
   vim.o.foldexpr = 'v:lua.vim.treesitter.foldexpr()'
@@ -199,8 +200,16 @@ if not vim.g.vscode then
     require('dashboard').setup {
       theme = 'hyper',
       config = {
-        week_header = {
-          enable = true,
+        week_header = { enable = false },
+        header = {
+          '',
+          ' ██████╗ █████╗ ██████╗ ████████╗ █████╗ ██╗███╗   ██╗',
+          '██╔════╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗██║████╗  ██║',
+          '██║     ███████║██████╔╝   ██║   ███████║██║██╔██╗ ██║',
+          '██║     ██╔══██║██╔═══╝    ██║   ██╔══██║██║██║╚██╗██║',
+          '╚██████╗██║  ██║██║        ██║   ██║  ██║██║██║ ╚████║',
+          ' ╚═════╝╚═╝  ╚═╝╚═╝        ╚═╝   ╚═╝  ╚═╝╚═╝╚═╝  ╚═══╝',
+          '',
         },
         shortcut = {
           { desc = '󰊳 Update', group = '@property', action = 'lua vim.pack.update()', key = 'u' },
@@ -211,6 +220,12 @@ if not vim.g.vscode then
             group = 'Label',
             action = 'Telescope find_files',
             key = 'f',
+          },
+          {
+            desc = ' Session',
+            group = 'String',
+            action = 'lua require("persistence").load()',
+            key = 's',
           },
           {
             desc = ' Config',
@@ -287,6 +302,9 @@ if not vim.g.vscode then
       spec = {
         { '<leader>s', group = '[S]earch', mode = { 'n', 'v' } },
         { '<leader>t', group = '[T]oggle' },
+        { '<leader>d', group = '[D]ebug' },
+        { '<leader>n', group = '[N]eotest' },
+        { '<leader>p', group = 'Session' },
         { '<leader>h', group = 'Git [H]unk', mode = { 'n', 'v' } },
         { 'gr', group = 'LSP Actions', mode = { 'n' } },
       },
@@ -295,7 +313,7 @@ if not vim.g.vscode then
     -- Colorscheme - Catppuccin
     vim.pack.add { gh 'catppuccin/nvim' }
     require('catppuccin').setup {
-      flavour = 'macchiato',
+      flavour = 'auto', -- latte when the terminal is light, macchiato when dark
       background = {
         light = 'latte',
         dark = 'macchiato',
@@ -324,13 +342,11 @@ if not vim.g.vscode then
     vim.keymap.set('n', '<leader>td', function()
       vim.o.background = 'dark'
       vim.cmd 'colorscheme catppuccin-macchiato'
-      require('lualine').setup { options = { theme = 'catppuccin-macchiato' } }
     end, { desc = '[T]heme [D]ark' })
 
     vim.keymap.set('n', '<leader>tl', function()
       vim.o.background = 'light'
       vim.cmd 'colorscheme catppuccin-latte'
-      require('lualine').setup { options = { theme = 'catppuccin-latte' } }
     end, { desc = '[T]heme [L]ight' })
 
     -- Todo comments
@@ -351,14 +367,67 @@ if not vim.g.vscode then
     require('mini.surround').setup()
     require('mini.comment').setup()
 
+    -- Smooth scrolling and window resizing
+    local animate = require 'mini.animate'
+    animate.setup {
+      cursor = { enable = false }, -- Ghostty's cursor shader already animates the cursor
+      scroll = { timing = animate.gen_timing.linear { duration = 120, unit = 'total' } },
+      open = { enable = false },
+      close = { enable = false },
+    }
+
     -- Lualine statusline
     vim.pack.add { gh 'nvim-lualine/lualine.nvim' }
     require('lualine').setup {
-      options = { theme = 'catppuccin-macchiato' },
+      options = {
+        theme = 'auto', -- follows the active colorscheme, including light/dark switches
+        component_separators = '',
+        section_separators = { left = '', right = '' },
+      },
       sections = {
+        lualine_a = { { 'mode', separator = { left = '' }, right_padding = 2 } },
+        lualine_b = { 'branch', 'diff' },
         lualine_c = { { 'filename', path = 1 } },
+        lualine_x = { 'diagnostics', 'lsp_status' },
+        lualine_y = { 'filetype', 'progress' },
+        lualine_z = { { 'location', separator = { right = '' }, left_padding = 2 } },
       },
     }
+
+    -- Oil: edit the file tree like a buffer (neo-tree stays the default explorer)
+    vim.pack.add { gh 'stevearc/oil.nvim' }
+    require('oil').setup {
+      default_file_explorer = false,
+      view_options = { show_hidden = true },
+    }
+    vim.keymap.set('n', '-', '<cmd>Oil<CR>', { desc = 'Open parent directory (Oil)' })
+
+    -- Persistence: saves a session per folder on exit
+    vim.pack.add { gh 'folke/persistence.nvim' }
+    require('persistence').setup()
+    vim.keymap.set('n', '<leader>ps', function() require('persistence').load() end, { desc = 'Restore [S]ession for this folder' })
+    vim.keymap.set('n', '<leader>pl', function() require('persistence').load { last = true } end, { desc = 'Restore [L]ast session' })
+
+    -- Terminal toggle: one shell at the bottom that keeps its state while hidden
+    local term = { buf = nil, win = nil }
+    local function toggle_terminal()
+      if term.win and vim.api.nvim_win_is_valid(term.win) then
+        pcall(vim.api.nvim_win_hide, term.win)
+        term.win = nil
+        return
+      end
+      vim.cmd 'botright 12split'
+      term.win = vim.api.nvim_get_current_win()
+      if term.buf and vim.api.nvim_buf_is_valid(term.buf) then
+        vim.api.nvim_win_set_buf(term.win, term.buf)
+      else
+        vim.cmd.terminal()
+        term.buf = vim.api.nvim_get_current_buf()
+        vim.bo[term.buf].buflisted = false
+      end
+      vim.cmd.startinsert()
+    end
+    vim.keymap.set({ 'n', 't' }, '<C-\\>', toggle_terminal, { desc = 'Toggle terminal' })
   end
 
   -- ============================================================
@@ -380,6 +449,17 @@ if not vim.g.vscode then
         ['ui-select'] = { require('telescope.themes').get_dropdown() },
       },
     }
+
+    vim.api.nvim_create_autocmd('User', {
+      pattern = 'TelescopeFindPre',
+      callback = function()
+        vim.o.winborder = 'none'
+        vim.api.nvim_create_autocmd('WinLeave', {
+          once = true,
+          callback = function() vim.o.winborder = 'rounded' end,
+        })
+      end,
+    })
 
     pcall(require('telescope').load_extension, 'fzf')
     pcall(require('telescope').load_extension, 'ui-select')
@@ -627,6 +707,10 @@ if not vim.g.vscode then
     local parsers = { 'bash', 'c', 'diff', 'go', 'gomod', 'gosum', 'gowork', 'html', 'lua', 'luadoc', 'markdown', 'markdown_inline', 'query', 'vim', 'vimdoc' }
     require('nvim-treesitter').install(parsers)
 
+    -- Pins the current function/block header to the top of the window
+    vim.pack.add { gh 'nvim-treesitter/nvim-treesitter-context' }
+    require('treesitter-context').setup { max_lines = 3 }
+
     ---@param buf integer
     ---@param language string
     local function treesitter_try_attach(buf, language)
@@ -663,6 +747,23 @@ if not vim.g.vscode then
   -- ============================================================
   do
     require 'kickstart.plugins.debug'
+
+    -- Neotest: run Go tests from inside Neovim
+    vim.pack.add {
+      gh 'nvim-neotest/nvim-nio',
+      gh 'nvim-lua/plenary.nvim',
+      gh 'nvim-neotest/neotest',
+      gh 'fredrikaverpil/neotest-golang',
+    }
+    local neotest = require 'neotest'
+    ---@diagnostic disable-next-line: missing-fields
+    neotest.setup { adapters = { require('neotest-golang') {} } }
+    vim.keymap.set('n', '<leader>nr', function() neotest.run.run() end, { desc = '[R]un nearest test' })
+    vim.keymap.set('n', '<leader>nf', function() neotest.run.run(vim.fn.expand '%') end, { desc = 'Run tests in [F]ile' })
+    vim.keymap.set('n', '<leader>nd', function() neotest.run.run { strategy = 'dap' } end, { desc = '[D]ebug nearest test' })
+    vim.keymap.set('n', '<leader>ns', function() neotest.summary.toggle() end, { desc = 'Toggle test [S]ummary' })
+    vim.keymap.set('n', '<leader>no', function() neotest.output.open { enter = true } end, { desc = 'Show test [O]utput' })
+
     require 'kickstart.plugins.indent_line'
     require 'kickstart.plugins.lint'
     require 'kickstart.plugins.autopairs'
