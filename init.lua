@@ -196,23 +196,39 @@ if not vim.g.vscode then
     vim.keymap.set({ 'n', 'x', 'o' }, 'S', function() require('flash').treesitter() end, { desc = 'Flash treesitter' })
 
     -- Dashboard
-    vim.pack.add { gh 'nvimdev/dashboard-nvim' }
+    vim.pack.add { gh 'nvimdev/dashboard-nvim', gh 'MunifTanjim/nui.nvim', gh 'MaximilianLloyd/ascii.nvim' }
+
+    -- Header: a random One Piece piece from ascii.nvim on each launch.
+    -- Falls back to the trout if the plugin isn't available.
+    local header = {
+      '',
+      [[                        ___,---.__]],
+      [[                   _,--'    /|    `--._]],
+      [[             _,---'  . ' . /_| . ' .   `---.__          /|]],
+      [[         ,-''   o   ' . ' .   ' . ' . ' .  '  `--._  _,' |]],
+      [[        <      __   . ' . ' . ' . ' . ' . ' .    __><    |]],
+      [[         `-.__  ))    ' . ' . ' . ' . ' .   _,--'  `-.   |]],
+      [[              `---.___    \|     \|   ___,-'          \  |]],
+      [[                      `----'------'--'                 \_|]],
+      '',
+    }
+    local ok, onepiece = pcall(require, 'ascii.anime.onepiece')
+    if ok and type(onepiece) == 'table' then
+      local names = vim.tbl_keys(onepiece)
+      table.sort(names)
+      if #names > 0 then
+        local pick = onepiece[names[(os.time() + vim.fn.getpid()) % #names + 1]]
+        header = { '' }
+        vim.list_extend(header, pick)
+        table.insert(header, '')
+      end
+    end
+
     require('dashboard').setup {
       theme = 'hyper',
       config = {
         week_header = { enable = false },
-        header = {
-          '',
-          [[                        ___,---.__]],
-          [[                   _,--'    /|    `--._]],
-          [[             _,---'  . ' . /_| . ' .   `---.__          /|]],
-          [[         ,-''   o   ' . ' .   ' . ' . ' .  '  `--._  _,' |]],
-          [[        <      __   . ' . ' . ' . ' . ' . ' .    __><    |]],
-          [[         `-.__  ))    ' . ' . ' . ' . ' .   _,--'  `-.   |]],
-          [[              `---.___    \|     \|   ___,-'          \  |]],
-          [[                      `----'------'--'                 \_|]],
-          '',
-        },
+        header = header,
         shortcut = {
           { desc = '󰊳 Update', group = '@property', action = 'lua vim.pack.update()', key = 'u' },
           {
