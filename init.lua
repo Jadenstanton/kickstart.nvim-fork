@@ -270,6 +270,21 @@ do
     group = vim.api.nvim_create_augroup('kickstart-highlight-yank', { clear = true }),
     callback = function() vim.hl.on_yank() end,
   })
+
+  -- Go is indented with real tabs (gofmt enforces it), so use tabs there
+  -- and draw them as blank space instead of the global '» ' marker.
+  vim.api.nvim_create_autocmd('FileType', {
+    desc = 'Go: indent with tabs and hide tab markers',
+    group = vim.api.nvim_create_augroup('go-indent', { clear = true }),
+    pattern = { 'go', 'gomod', 'gowork' },
+    callback = function()
+      vim.opt_local.expandtab = false
+      vim.opt_local.tabstop = 4
+      vim.opt_local.softtabstop = 4
+      vim.opt_local.shiftwidth = 4
+      vim.opt_local.listchars = { tab = '  ', trail = '·', nbsp = '␣' }
+    end,
+  })
   -- VSCode Neovim theme changer (only runs inside VSCode)
   if vim.g.vscode then
     vim.api.nvim_exec2(
@@ -668,6 +683,22 @@ if not vim.g.vscode then
       pyright = {},
       ts_ls = {},
       stylua = {},
+      gopls = {
+        settings = {
+          gopls = {
+            gofumpt = true,
+            staticcheck = true,
+            analyses = { unusedparams = true },
+            hints = {
+              parameterNames = true,
+              assignVariableTypes = true,
+              compositeLiteralFields = true,
+              constantValues = true,
+              rangeVariableTypes = true,
+            },
+          },
+        },
+      },
       lua_ls = {
         on_init = function(client)
           client.server_capabilities.documentFormattingProvider = false
@@ -711,7 +742,7 @@ if not vim.g.vscode then
     require('mason').setup {}
 
     local ensure_installed = vim.tbl_keys(servers or {})
-    vim.list_extend(ensure_installed, { 'black' })
+    vim.list_extend(ensure_installed, { 'black', 'goimports', 'gofumpt' })
 
     require('mason-tool-installer').setup { ensure_installed = ensure_installed }
 
@@ -732,6 +763,7 @@ if not vim.g.vscode then
         local enabled_filetypes = {
           lua = true,
           python = true,
+          go = true,
           typescript = true,
           javascript = true,
           typescriptreact = true,
@@ -746,7 +778,7 @@ if not vim.g.vscode then
       default_format_opts = {
         lsp_format = 'fallback',
       },
-      formatters_by_ft = { python = { 'black' } },
+      formatters_by_ft = { python = { 'black' }, go = { 'goimports', 'gofumpt' } },
     }
     vim.keymap.set({ 'n', 'v' }, '<leader>f', function() require('conform').format { async = true } end, { desc = '[F]ormat buffer' })
   end
@@ -784,7 +816,7 @@ if not vim.g.vscode then
   do
     vim.pack.add { { src = gh 'nvim-treesitter/nvim-treesitter', version = 'main' } }
 
-    local parsers = { 'bash', 'c', 'diff', 'html', 'lua', 'luadoc', 'markdown', 'markdown_inline', 'query', 'vim', 'vimdoc' }
+    local parsers = { 'bash', 'c', 'diff', 'go', 'gomod', 'gosum', 'gowork', 'html', 'lua', 'luadoc', 'markdown', 'markdown_inline', 'query', 'vim', 'vimdoc' }
     require('nvim-treesitter').install(parsers)
 
     ---@param buf integer
@@ -822,7 +854,7 @@ if not vim.g.vscode then
   -- SECTION 9: OPTIONAL EXAMPLES / NEXT STEPS
   -- ============================================================
   do
-    -- require 'kickstart.plugins.debug'
+    require 'kickstart.plugins.debug'
     require 'kickstart.plugins.indent_line'
     require 'kickstart.plugins.lint'
     require 'kickstart.plugins.autopairs'
