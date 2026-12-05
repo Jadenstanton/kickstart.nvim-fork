@@ -176,16 +176,7 @@ if not vim.g.vscode then
     if vim.g.have_nerd_font then vim.pack.add { gh 'nvim-tree/nvim-web-devicons' } end
 
     -- Gitsigns
-    vim.pack.add { gh 'lewis6991/gitsigns.nvim' }
-    require('gitsigns').setup {
-      signs = {
-        add = { text = '+' }, ---@diagnostic disable-line: missing-fields
-        change = { text = '~' }, ---@diagnostic disable-line: missing-fields
-        delete = { text = '_' }, ---@diagnostic disable-line: missing-fields
-        topdelete = { text = '‾' }, ---@diagnostic disable-line: missing-fields
-        changedelete = { text = '~' }, ---@diagnostic disable-line: missing-fields
-      },
-    }
+    require 'kickstart.plugins.gitsigns' -- signs plus hunk keymaps (]c, [c, <leader>h...)
     vim.keymap.set('n', '<leader>gb', '<cmd>Gitsigns blame_line<cr>', { desc = '[G]it [B]lame' })
     vim.keymap.set('n', '<leader>gB', '<cmd>Gitsigns blame<cr>', { desc = '[G]it [B]lame file' })
 
@@ -321,6 +312,8 @@ if not vim.g.vscode then
         { '<leader>s', group = '[S]earch', mode = { 'n', 'v' } },
         { '<leader>t', group = '[T]oggle' },
         { '<leader>d', group = '[D]ebug' },
+        { '<leader>g', group = '[G]it' },
+        { '<leader>c', group = 'Go [C]ode' },
         { '<leader>n', group = '[N]eotest' },
         { '<leader>p', group = 'Session' },
         { '<leader>h', group = 'Git [H]unk', mode = { 'n', 'v' } },
@@ -446,6 +439,32 @@ if not vim.g.vscode then
       vim.cmd.startinsert()
     end
     vim.keymap.set({ 'n', 't' }, '<C-\\>', toggle_terminal, { desc = 'Toggle terminal' })
+
+    -- Rainbow brackets (works out of the box)
+    vim.pack.add { gh 'HiPhish/rainbow-delimiters.nvim' }
+
+    -- Show hex colors like #89b4fa in their own color
+    local hipatterns = require 'mini.hipatterns'
+    hipatterns.setup { highlighters = { hex_color = hipatterns.gen_highlighter.hex_color() } }
+
+    -- Filename label on each split
+    vim.pack.add { gh 'b0o/incline.nvim' }
+    require('incline').setup()
+
+    -- Zen mode: center the code and hide everything else
+    vim.pack.add { gh 'folke/zen-mode.nvim' }
+    require('zen-mode').setup {}
+    vim.keymap.set('n', '<leader>z', '<cmd>ZenMode<CR>', { desc = '[Z]en mode' })
+
+    -- Diffview: side-by-side diffs and file history
+    vim.pack.add { gh 'sindrets/diffview.nvim' }
+    vim.keymap.set('n', '<leader>gd', '<cmd>DiffviewOpen<CR>', { desc = '[G]it [D]iff view' })
+    vim.keymap.set('n', '<leader>gh', '<cmd>DiffviewFileHistory %<CR>', { desc = '[G]it file [H]istory' })
+    vim.keymap.set('n', '<leader>gq', '<cmd>DiffviewClose<CR>', { desc = '[G]it diff [Q]uit' })
+
+    -- Undo tree: browse and restore earlier states of a file
+    vim.pack.add { gh 'mbbill/undotree' }
+    vim.keymap.set('n', '<leader>u', '<cmd>UndotreeToggle<CR>', { desc = '[U]ndo tree' })
   end
 
   -- ============================================================
@@ -782,11 +801,21 @@ if not vim.g.vscode then
     vim.keymap.set('n', '<leader>ns', function() neotest.summary.toggle() end, { desc = 'Toggle test [S]ummary' })
     vim.keymap.set('n', '<leader>no', function() neotest.output.open { enter = true } end, { desc = 'Show test [O]utput' })
 
+    -- Show variable values next to the code while debugging
+    vim.pack.add { gh 'theHamsta/nvim-dap-virtual-text' }
+    require('nvim-dap-virtual-text').setup {}
+
+    -- Go helpers: struct tags, if err blocks, test stubs (run :GoInstallDeps once)
+    vim.pack.add { gh 'olexsmir/gopher.nvim' }
+    require('gopher').setup {}
+    vim.keymap.set('n', '<leader>ce', '<cmd>GoIfErr<CR>', { desc = 'Insert if [E]rr block' })
+    vim.keymap.set('n', '<leader>cj', '<cmd>GoTagAdd json<CR>', { desc = 'Add [J]SON struct tags' })
+    vim.keymap.set('n', '<leader>ct', '<cmd>GoTestAdd<CR>', { desc = 'Generate [T]est for function' })
+
     require 'kickstart.plugins.indent_line'
     require 'kickstart.plugins.lint'
     require 'kickstart.plugins.autopairs'
     require 'kickstart.plugins.neo-tree'
-    -- require 'kickstart.plugins.gitsigns'
     -- require 'custom.plugins'
   end
 end
